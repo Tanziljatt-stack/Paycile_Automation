@@ -13,7 +13,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: false,
   retries: 1,
-  workers: 4,
+  workers: 8,
 
   reporter: [
   ['list'],
