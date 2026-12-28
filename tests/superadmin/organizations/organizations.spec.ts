@@ -450,13 +450,158 @@ test('PSOR035 - Verify that choosing Organization Type ISO hides Industry Type a
 
   await organizationsPage.fillOrganizationForm({ organizationType: OrganizationsLocators.organizationTypes[1] });
   await expect(sharedPage.locator(OrganizationsLocators.industryTypeSelect)).toHaveCount(0);
+  await expect(sharedPage.locator(OrganizationsLocators.feeModelSelect)).toHaveCount(0);
   await organizationsPage.fillOrganizationForm({ organizationType: OrganizationsLocators.organizationTypes[0] });
   await expect(sharedPage.locator(OrganizationsLocators.industryTypeSelect)).toBeVisible();
+  await expect(sharedPage.locator(OrganizationsLocators.feeModelSelect)).toBeVisible();
   await organizationsPage.fillOrganizationForm({ organizationType: OrganizationsLocators.organizationTypes[1] });
 
   await organizationsPage.clickCreateOrganization();
   await expect.poll(() => writes.length, { timeout: 15000 }).toBeGreaterThanOrEqual(1);
-  expect(writes[0].postDataJSON()).toMatchObject({ organizationName: 'PSOR035 Mocked ISO', organizationType: 'Iso', industryType: 'Other' });
+  // Fee Model (2026-12-15) is Merchant-only, so an ISO posts feeModel null.
+  expect(writes[0].postDataJSON()).toMatchObject({ organizationName: 'PSOR035 Mocked ISO', organizationType: 'Iso', industryType: 'Other', feeModel: null });
   // The app goes to /tenants/{new id}, then back to the list. Let it finish, or it redirects the next test.
   await sharedPage.waitForURL(url => url.pathname.endsWith(OrganizationsLocators.pageUrl));
+});
+
+// ── Fee Model (Merchant organizations, added by 2026-12-15) ──────────────────
+// A Merchant picks one of three fee models when it is created: Traditional, Partner fee or Surcharge.
+// ISO organizations have none. Every create/save here is mocked.
+
+test('PSOR036 - Verify that the Add form shows a required Fee Model with Traditional, Partner fee and Surcharge, defaulting to Partner fee', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  const organizationsPage = new OrganizationsPage(sharedPage);
+  await organizationsPage.openAddOrganizationForm();
+
+  const feeModel = sharedPage.locator(OrganizationsLocators.feeModelSelect);
+  await expect(feeModel).toBeVisible();
+  await expect(feeModel).toBeEnabled();
+  await expect(feeModel).toHaveAttribute('required', '');
+  await expect(sharedPage.locator(`label[for="feeModel"]`)).toHaveText(`${OrganizationsLocators.feeModelLabel} *`);
+  expect(await organizationsPage.getOptionLabels(OrganizationsLocators.feeModelSelect)).toEqual(OrganizationsLocators.feeModels.map(f => f.label));
+  expect(await organizationsPage.getSelectedOption(OrganizationsLocators.feeModelSelect)).toBe(OrganizationsLocators.defaultFeeModel);
+  expect(await organizationsPage.getFeeModelHints()).toContain(OrganizationsLocators.feeModelLockedWarning);
+});
+
+test('PSOR037 - Verify that each Fee Model option shows its own description and the "cannot be changed" warning', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  const organizationsPage = new OrganizationsPage(sharedPage);
+  await organizationsPage.openAddOrganizationForm();
+
+  for (const fee of OrganizationsLocators.feeModels) {
+    await organizationsPage.selectFeeModel(fee.label);
+    await expect.poll(() => organizationsPage.getFeeModelHints(), { message: fee.label })
+      .toEqual([fee.hint, OrganizationsLocators.feeModelLockedWarning]);
+  }
+});
+
+// Observed 2026-12-15: switching to ISO and back to Merchant doesn't keep the fee model the user picked:
+// it starts again at the default (Partner fee).
+test('PSOR038 - Verify that switching Organization Type to ISO removes Fee Model and switching back to Merchant restores it at the default', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  const organizationsPage = new OrganizationsPage(sharedPage);
+  await organizationsPage.openAddOrganizationForm();
+  await organizationsPage.selectFeeModel('Surcharge');
+
+  await organizationsPage.fillOrganizationForm({ organizationType: OrganizationsLocators.organizationTypes[1] });
+  await expect(sharedPage.locator(OrganizationsLocators.feeModelSelect)).toHaveCount(0);
+  await expect(sharedPage.getByText(OrganizationsLocators.feeModelLockedWarning)).toHaveCount(0);
+
+  await organizationsPage.fillOrganizationForm({ organizationType: OrganizationsLocators.organizationTypes[0] });
+  await expect(sharedPage.locator(OrganizationsLocators.feeModelSelect)).toBeVisible();
+  expect(await organizationsPage.getSelectedOption(OrganizationsLocators.feeModelSelect)).toBe(OrganizationsLocators.defaultFeeModel);
+});
+
+test('PSOR039 - Verify that Create Organization sends the chosen Fee Model for each option (mocked)', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  test.setTimeout(240000);
+  const organizationsPage = new OrganizationsPage(sharedPage);
+  const writes = await organizationsPage.interceptOrganizationWrites();
+
+  for (const fee of OrganizationsLocators.feeModels) {
+    await organizationsPage.openAddOrganizationForm();
+    await organizationsPage.fillOrganizationForm({ name: `PSOR039 Mocked ${fee.label}`, email: 'psor039@example.com' });
+    await organizationsPage.selectFeeModel(fee.label);
+    writes.length = 0;
+
+    await organizationsPage.clickCreateOrganization();
+
+    await expect.poll(() => writes.length, { timeout: 15000 }).toBeGreaterThanOrEqual(1);
+    expect(writes[0].postDataJSON()).toMatchObject({ organizationName: `PSOR039 Mocked ${fee.label}`, organizationType: 'Merchant', feeModel: fee.value });
+    // The app goes to /tenants/{new id}, then back to the list. Let it finish before the next round.
+    await sharedPage.waitForURL(url => url.pathname.endsWith(OrganizationsLocators.pageUrl), { timeout: 30000 });
+    await organizationsPage.waitForListLoaded();
+  }
+});
+
+test('PSOR040 - Verify that the detail page shows the saved Fee Model for Merchant organizations and none for an ISO', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  const organizationsPage = new OrganizationsPage(sharedPage);
+  const orgs = (await organizationsPage.loadOrganizationsFromApi()).filter(o => o.status === 'Active');
+
+  const checked: string[] = [];
+  for (const fee of OrganizationsLocators.feeModels) {
+    const org = orgs.find(o => o.organizationType === 'Merchant' && o.feeModel === fee.value);
+    if (!org) continue;
+    await organizationsPage.searchOrganizations(org.organizationName);
+    await organizationsPage.clickRow(org.organizationName);
+    expect(await organizationsPage.getDetailValue('Organization Type'), org.organizationName).toBe(OrganizationsLocators.defaultOrganizationType);
+    expect(await organizationsPage.getDetailValue(OrganizationsLocators.feeModelLabel), org.organizationName).toBe(fee.label);
+    checked.push(fee.label);
+    await organizationsPage.openOrganizationsList();
+  }
+  test.info().annotations.push({ type: 'fee-models-checked', description: checked.join(', ') });
+  expect(checked.length, 'no Merchant organization found for any fee model').toBeGreaterThan(0);
+
+  const iso = orgs.find(o => o.organizationType === 'Iso');
+  if (iso) {
+    await organizationsPage.searchOrganizations(iso.organizationName);
+    await organizationsPage.clickRow(iso.organizationName);
+    expect(await organizationsPage.getDetailValue('Organization Type')).toBe(OrganizationsLocators.organizationTypes[1]);
+    await expect(sharedPage.getByText(OrganizationsLocators.feeModelLabel, { exact: true })).toHaveCount(0);
+  }
+  await organizationsPage.openOrganizationsList();
+  await organizationsPage.clearSearch();
+});
+
+test('PSOR041 - Verify that the Edit form pre-selects the saved Fee Model with its description', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  const organizationsPage = new OrganizationsPage(sharedPage);
+  const orgs = (await organizationsPage.loadOrganizationsFromApi()).filter(o => o.status === 'Active' && o.organizationType === 'Merchant');
+  // Prefer a non-default fee model, so a form that ignores the saved value would show.
+  const org = orgs.find(o => o.feeModel && o.feeModel !== 'PartnerFee') ?? orgs.find(o => o.feeModel);
+  test.skip(!org, 'No Merchant organization with a fee model on this environment');
+  const fee = OrganizationsLocators.feeModels.find(f => f.value === org!.feeModel)!;
+
+  await organizationsPage.searchOrganizations(org!.organizationName);
+  await organizationsPage.clickRowAction(org!.organizationName, OrganizationsLocators.editRowTitle);
+  await sharedPage.locator(OrganizationsLocators.feeModelSelect).waitFor({ state: 'visible' });
+
+  expect(await organizationsPage.getSelectedOption(OrganizationsLocators.feeModelSelect)).toBe(fee.label);
+  expect(await organizationsPage.getFeeModelHints()).toContain(fee.hint);
+  await organizationsPage.clickCancel();
+  await organizationsPage.openOrganizationsList();
+  await organizationsPage.clearSearch();
+});
+
+// BUG (found 2026-12-15): the Add form warns "Select carefully. This cannot be changed after the
+// organization is saved.", but the Edit form keeps Fee Model enabled (and drops the warning), and
+// Save Changes sends the new value. Checked with the save mocked; what the server does with it is unknown.
+test('PSOR042 - Verify that Fee Model cannot be changed once the organization is saved', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  test.fail(true, 'BUG 2026-12-15: Fee Model is editable on the Edit form and Save Changes sends the changed value');
+  const organizationsPage = new OrganizationsPage(sharedPage);
+  const writes = await organizationsPage.interceptOrganizationWrites();
+  const target = config.superadminOrgs.readOnlyOrg;
+  await organizationsPage.openOrganizationsList();
+  await organizationsPage.searchOrganizations(target);
+  await organizationsPage.clickRowAction(target, OrganizationsLocators.editRowTitle);
+
+  const feeModel = sharedPage.locator(OrganizationsLocators.feeModelSelect);
+  await feeModel.waitFor({ state: 'visible' });
+  const saved = await organizationsPage.getSelectedOption(OrganizationsLocators.feeModelSelect);
+  const savedValue = OrganizationsLocators.feeModels.find(f => f.label === saved)!.value;
+
+  if (await feeModel.isEnabled()) {
+    // Not locked: try a change and confirm (mocked) that the save does not carry it.
+    const other = OrganizationsLocators.feeModels.find(f => f.label !== saved)!;
+    await organizationsPage.selectFeeModel(other.label);
+    await organizationsPage.saveChangesButton().click();
+    await expect.poll(() => writes.length, { timeout: 15000 }).toBeGreaterThanOrEqual(1);
+    expect(writes[0].postDataJSON().feeModel, 'Save Changes sent a changed fee model').toBe(savedValue);
+  }
+  await expect(feeModel).toBeDisabled();
 });

@@ -1,7 +1,9 @@
 # Super Admin — Organizations Test Cases
 
 <!-- run-status:start -->
-> **Run status (2026-12-01, dev):** ✅ 34 passed · 🐞 1 known bug (PSOR004)
+> **Run status (2026-12-15, dev):** ✅ 40 passed · 🐞 2 known bugs (PSOR004, PSOR042)
+> - **2026-12-15 — Fee Model added to the Add/Edit form:** Merchant organizations now pick a required Fee Model (Traditional / Partner fee / Surcharge, default Partner fee); ISO organizations have none. PSOR036–042 added (full spec 42/42 as expected; new tests 14/14 on a repeat run); PSOR035 now also checks that ISO hides Fee Model and posts `feeModel: null`.
+> - **PSOR042 🐞 (2026-12-15):** the Add form says the fee model "cannot be changed after the organization is saved", but the Edit form leaves Fee Model enabled and Save Changes sends the changed value (checked with the save mocked).
 > - **2026-12-15:** ✅ PSOR034 bug fixed in the app: a hard load of /tenants shows the heading and breadcrumb (3 of 3). `test.fail()` removed; it's a normal test now. The same fix covers Account Setup PSAC011 and Contract Templates PSCT010.
 > - **Redesign 2026-12-01:** status badge "Enabled" → "Active"; "Disable" → "Deactivate" with a confirm dialog and a required reason; 15 industry types (labels ≠ posted values); new required Organization Type (Merchant / ISO — ISO hides Industry Type and posts "Other"); Primary Email now required; Active checkbox removed. PSOR001, 004, 006, 007, 018, 023, 024, 025, 028, 033 updated; PSOR035 added.
 > - **PSOR004 🐞 (2026-12-01):** deactivated organizations are counted in Total / Disabled but are not listed, so they can't be reached to reactivate (dev: "smoke ISO Testing 1", ID 45).
@@ -18,17 +20,17 @@
 - **Locators:** `locators/superadmin/organizations/OrganizationsLocators.ts`
 - **Environment:** Dev (`config.superadminPortalUrl` = `https://kind-sea-082dc180f.7.azurestaticapps.net`)
 - **Page URLs:** `/tenants` (list), `/tenants/add` (create), `/tenants/{id}` (detail), `/tenants/{id}?edit=true` (edit)
-- **Total Test Cases:** 35
+- **Total Test Cases:** 42
 - **Rewritten:** 2026-10-28, after the super admin redesign (old suite targeted `/organizations` and a modal form that no longer exist)
 
 ## Automation Status
 
 | Status | Count | IDs |
 |--------|-------|-----|
-| ✅ Automated (passing) | 34 | PSOR001–PSOR003, PSOR005–PSOR035 |
-| 🐞 Automated as known bug (`test.fail`) | 1 | PSOR004 (since 2026-12-01) |
+| ✅ Automated (passing) | 40 | PSOR001–PSOR003, PSOR005–PSOR041 |
+| 🐞 Automated as known bug (`test.fail`) | 2 | PSOR004 (since 2026-12-01), PSOR042 (since 2026-12-15) |
 
-Last run 2026-10-28: 34/34 as expected (32 passed, 2 known bugs failed as expected).
+Last run 2026-12-15: 42/42 as expected (40 passed, 2 known bugs failed as expected).
 
 ## Test Data and Write Policy
 - **Automation org:** `config.superadminOrgs.writableOrg` = **"Automation QA Org"** (ID 26).
@@ -73,12 +75,25 @@ Last run 2026-10-28: 34/34 as expected (32 passed, 2 known bugs failed as expect
   - Legal Name (250)
   - Industry Type * (15 options since 2026-12-01, default Property Management; hidden when Organization Type is ISO)
   - Organization Type * (Merchant / ISO, default Merchant; added 2026-12-01)
+  - Fee Model * (Merchant only; added by 2026-12-15, see below)
   - Website URL (must start with http:// or https://)
-  - Primary Email
+  - Primary Email * (required since 2026-12-01)
   - Primary Phone (US mask, 10 digits)
-  - Active checkbox (checked by default)
+  - ~~Active checkbox~~ (removed 2026-12-01)
+- **Organization types:**
+  - **Merchant** (default): shows Industry Type and Fee Model.
+  - **ISO (Independent Sales Organization):** both fields are removed; the create request posts industryType "Other" and feeModel null. Switching back to Merchant brings both back, but Fee Model restarts at Partner fee and Industry Type shows "Other" (the earlier choice is lost).
+- **Fee Model (Merchant only):** a required select, `#feeModel`. Under it are the chosen option's description and, on the Add form only, the warning "Select carefully. This cannot be changed after the organization is saved."
+
+  | Option | Posted value | Description shown |
+  |--------|--------------|-------------------|
+  | Traditional | `TraditionalMerchant` | The organization absorbs the processing cost. No extra fee is added. |
+  | Partner fee (default) | `PartnerFee` | Paycile adds its fee and splits it through the platform disbursement account. |
+  | Surcharge | `Surcharge` | The fee is passed to the cardholder and shown as a surcharge. |
+
+  The detail page shows a "Fee Model" row for Merchant organizations and none for ISOs. The Edit form pre-selects the saved value but leaves it editable (PSOR042 bug). The list API (`GET /tenants/organizations`) returns `organizationType` and `feeModel` for each organization; existing organizations default to PartnerFee.
 - **Create flow:**
-  - `POST /portal/api/v1/tenants/organizations` with body `{organizationName, legalName, industryType, organizationType, websiteUrl, primaryEmail, primaryPhone}` (isActive dropped 2026-12-01).
+  - `POST /portal/api/v1/tenants/organizations` with body `{organizationName, legalName, industryType, organizationType, feeModel, websiteUrl, primaryEmail, primaryPhone}` (isActive dropped 2026-12-01; feeModel added by 2026-12-15).
   - Then `POST /api/v1/tenants/brandings` (multipart), which creates default Paycile branding for the new organizationId.
   - Shows the toast "Organization created successfully." and returns to `/tenants`.
 - **Deactivate (since 2026-12-01):** opens a confirmation dialog with a required reason, then sends `PATCH /portal/api/v1/tenants/organizations/{id}/status` `{status: "Deactivated", reason}`. (Before: "Disable" sent `PATCH …/isActive?isActive=false` immediately, with no confirmation.)
@@ -90,7 +105,8 @@ Last run 2026-10-28: 34/34 as expected (32 passed, 2 known bugs failed as expect
 | Rows | `table tbody tr.tenant-row` |
 | Row by name | row filtered by exact `.fw-medium` text |
 | Row actions | `getByTitle('Edit Organization' / 'Deactivate Organization' / 'Delete Organization')` |
-| Form fields | `#organizationName`, `#legalName`, `#industryType`, `#websiteUrl`, `#primaryEmail`, `#primaryPhone`, `#organizationType` (`#isActive` removed 2026-12-01) |
+| Form fields | `#organizationName`, `#legalName`, `#industryType`, `#websiteUrl`, `#primaryEmail`, `#primaryPhone`, `#organizationType`, `#feeModel` (`#isActive` removed 2026-12-01) |
+| Fee Model hints | `small.text-muted` siblings of `#feeModel` |
 | Field errors | `.invalid-feedback` |
 | Delete dialog | `getByRole('dialog')` filtered by "Confirm Delete" |
 | Toasts | `app-toasts ngb-toast` |
@@ -266,8 +282,49 @@ Last run 2026-10-28: 34/34 as expected (32 passed, 2 known bugs failed as expect
 - **Priority:** P1 · **Steps:** On the Add form, pick an industry, switch Organization Type to ISO, back to Merchant, then ISO again, and click Create Organization.
 - **Expected:**
   - With ISO, the Industry Type field is removed; with Merchant it comes back.
-  - The create request sends organizationType "Iso" and industryType "Other" (by design: ISOs have no industry).
+  - With ISO, Fee Model is removed too; with Merchant it comes back (checked since 2026-12-15).
+  - The create request sends organizationType "Iso", industryType "Other" and feeModel null (by design: ISOs have no industry or fee model).
   - The page returns to the Organizations list.
+
+### ✅ Automated [2026-12-15] PSOR036 — Fee Model field on the Add form
+- **Priority:** P0 · **Steps:** Open Add Organization (Organization Type is Merchant by default).
+- **Expected:**
+  - "Fee Model *" is visible, enabled and required.
+  - Options, in order: Traditional, Partner fee, Surcharge. Partner fee is selected.
+  - The warning "Select carefully. This cannot be changed after the organization is saved." is shown under it.
+
+### ✅ Automated [2026-12-15] PSOR037 — Each Fee Model shows its own description
+- **Priority:** P1 · **Steps:** Select Traditional, then Partner fee, then Surcharge.
+- **Expected:** The text under the field is exactly the option's description followed by the warning:
+  - Traditional: "The organization absorbs the processing cost. No extra fee is added."
+  - Partner fee: "Paycile adds its fee and splits it through the platform disbursement account."
+  - Surcharge: "The fee is passed to the cardholder and shown as a surcharge."
+
+### ✅ Automated [2026-12-15] PSOR038 — Fee Model follows the Organization Type
+- **Priority:** P1 · **Steps:** Select Surcharge, switch Organization Type to ISO, then back to Merchant.
+- **Expected:**
+  - With ISO, Fee Model and its warning are removed.
+  - With Merchant, Fee Model is back, set to the default Partner fee (the earlier Surcharge choice isn't kept; see Observation 8).
+
+### ✅ Automated [2026-12-15] PSOR039 — Create sends the chosen Fee Model (mocked)
+- **Priority:** P0 · **Steps:** For each fee model, open the Add form, enter a name and Primary Email, pick the fee model and click Create Organization.
+- **Expected:** The POST body has organizationType "Merchant" and feeModel `TraditionalMerchant`, `PartnerFee` or `Surcharge`; the page returns to the list after each create.
+
+### ✅ Automated [2026-12-15] PSOR040 — Detail page shows the Fee Model
+- **Priority:** P1 · **Steps:** Read the organization list from the API. For each fee model, open the detail page of an active Merchant organization that has it; then open an ISO's detail page.
+- **Expected:**
+  - Merchant: Organization Type "Merchant" and Fee Model showing the matching label (Traditional / Partner fee / Surcharge).
+  - ISO: Organization Type "ISO (Independent Sales Organization)" and no Fee Model row.
+- **Data (dev, 2026-12-15):** Traditional Merchant Org (54) = Traditional, Surcharge Organization (51) = Surcharge, most others = Partner fee; Grant's ISO (33) is an ISO. Organizations are picked at run time, so the test adapts if these change.
+
+### ✅ Automated [2026-12-15] PSOR041 — Edit form pre-selects the saved Fee Model
+- **Priority:** P1 · **Steps:** Open Edit on a Merchant organization whose fee model isn't the default (falls back to Partner fee if none), then Cancel.
+- **Expected:** Fee Model shows the saved value with its description.
+
+### 🐞 Known bug [2026-12-15] PSOR042 — Fee Model can't be changed after saving
+- **Priority:** P1 · **Steps:** Open Edit on Nauman Umer Property. If Fee Model is enabled, pick a different one and click Save Changes (mocked).
+- **Expected:** Fee Model is locked (disabled) on the Edit form, as the Add form's warning says. A save never carries a different fee model.
+- **Actual (bug):** Fee Model is enabled on Edit, the warning isn't shown there, and Save Changes sends `PUT …/tenants/organizations/9` with the new feeModel. The save was mocked, so it's unknown whether the server rejects or applies the change.
 
 ---
 
@@ -282,3 +339,6 @@ Last run 2026-10-28: 34/34 as expected (32 passed, 2 known bugs failed as expect
 | 4 | Export is still an unimplemented stub | Low | PSOR012 |
 | 5 | Hard `goto` never fires the `load` event within 30 s, so `domcontentloaded` is used | Test infra | Page object |
 | 6 | Mocked create showed "Error loading organization details" after success, because the mocked ID doesn't exist (mock artefact, not a bug) | — | PSOR033 |
+| 8 | Switching Organization Type to ISO and back to Merchant silently resets Fee Model to Partner fee and Industry Type to "Other", losing the user's earlier choices. Not logged as a bug; to confirm with the team (2026-12-15) | Low (UX) | PSOR038 |
+| 9 | Fee Model is editable on the Edit form and Save Changes sends the new value, although the Add form says it "cannot be changed after the organization is saved" (2026-12-15) | Medium | PSOR042 |
+| 10 | Organization Type (Merchant ↔ ISO) is also editable on an existing organization; nothing says whether it should be locked like Fee Model (2026-12-15) | Question | — |

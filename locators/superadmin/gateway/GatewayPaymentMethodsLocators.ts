@@ -24,9 +24,20 @@ export class GatewayPaymentMethodsLocators {
   static readonly toggleTitle = (active: boolean) => active ? 'Disable Payment Method' : 'Enable Payment Method';
 
   static readonly typeLabels: Record<string, string> = { Ach: 'ACH', CreditCard: 'Credit Card', DebitCard: 'Debit Card', DigitalWallet: 'Digital Wallet' };
+  // The table also shows the legacy wallet types (dev data) as "Digital Wallet" (seen 2026-12-28).
+  static readonly tableTypeLabels: Record<string, string> = { ...GatewayPaymentMethodsLocators.typeLabels, ApplePay: 'Digital Wallet', GooglePay: 'Digital Wallet' };
   static readonly subtypeLabels: Record<string, string> = {
     Visa: 'Visa', MasterCard: 'MasterCard', AmericanExpress: 'American Express', Discover: 'Discover',
     Checking: 'Checking Account', Savings: 'Savings Account', Business: 'Business Account',
+    ApplePay: 'Apple Pay', GooglePay: 'Google Pay',
+  };
+  // Subtype options follow the chosen type (since 2026-12, confirmed live 2026-12-28). With no type
+  // chosen only the placeholder is offered, and changing the type clears the subtype.
+  static readonly subtypesByType: Record<string, string[]> = {
+    Ach: ['Checking', 'Savings', 'Business'],
+    CreditCard: ['Visa', 'MasterCard', 'AmericanExpress', 'Discover'],
+    DebitCard: ['Visa', 'MasterCard', 'AmericanExpress', 'Discover'],
+    DigitalWallet: ['ApplePay', 'GooglePay'],
   };
 
   // ── Add / detail page ────────────────────────────────────────────────────
@@ -39,6 +50,10 @@ export class GatewayPaymentMethodsLocators {
   static readonly invalidJson = 'Configuration Data must be valid JSON';
   static readonly typeRequired = 'Payment Method Type is required';
   static readonly typeRequiredActual = 'paymentMethodType is required';
+  // Display Name must be unique per gateway: case-insensitive and trimmed, the method's own name excluded.
+  static readonly duplicateName = 'A payment method with this display name already exists on this gateway.';
+  static readonly fieldError = '.invalid-feedback';
+  static readonly saveButton = 'Save Changes';
 
   static readonly createdToast = 'Payment method created successfully.';
   static readonly deletedToast = 'Payment method deleted successfully.';

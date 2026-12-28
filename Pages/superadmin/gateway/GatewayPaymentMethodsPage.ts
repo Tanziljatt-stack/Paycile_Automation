@@ -48,4 +48,23 @@ export class GatewayPaymentMethodsPage extends GatewayPage {
   createButton(): Locator {
     return this.page.getByRole('button', { name: L.createButton });
   }
+
+  saveButton(): Locator {
+    return this.page.getByRole('button', { name: L.saveButton, exact: true });
+  }
+
+  // The option values of a select (placeholder first, as '').
+  async optionValues(id: string): Promise<string[]> {
+    return this.field(id).locator('option').evaluateAll(os => os.map(o => (o as HTMLOptionElement).value));
+  }
+
+  // Fills Display Name and blurs it so its validators run.
+  async fillDisplayName(value: string): Promise<void> {
+    await this.field('displayName').fill(value);
+    await this.field('sortOrder').focus();
+  }
+
+  displayNameError(): Locator {
+    return this.page.locator(L.fieldError, { hasText: L.duplicateName });
+  }
 }

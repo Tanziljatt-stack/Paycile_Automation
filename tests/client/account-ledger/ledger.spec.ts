@@ -285,7 +285,6 @@ test.describe('Account Ledger - selected account', () => {
     await expect(ledgerPage.dayButton(new Date(start.getTime() - DAY))).toHaveAttribute('aria-disabled', 'true');
     await ledgerPage.dayButton(start).click();   // closes the picker
     await ledgerPage.waitForTime(2000);
-
     await ledgerPage.openCalendar(0, start);
     await expect(ledgerPage.dayButton(new Date(start.getTime() + DAY))).toHaveAttribute('aria-disabled', 'true');
     await ledgerPage.dayButton(start).click();
