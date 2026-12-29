@@ -12,6 +12,7 @@ Run: 2026-11-12 on dev (`--project=superadmin --project=superadmin-login`, 2 wor
 > - Bugs fixed in the app → `test.fail()` removed: PSAC011, PSAC042, PSOR031.
 > - New known bugs (`test.fail()`): PSFR023 and TSPR031 (sort icons never show direction), PSOC002 / PSOC006 / PSOC007 (`GET /api/TenantSetup/getall-yardi-configuration` returns 404).
 > - PSTU014 passed on re-run (flaky in the full run).
+> **2026-12-28 Gateway Payment Methods** (run on its own, 18/18 ✅): PSGM007 is fixed in the app, so its `test.fail()` was removed. PSGM015–018 were added for two change requests: Subtype options follow the type, and Display Name must be unique on its gateway. PSGM003 / PSGM006 were updated for the new wallet labels and the empty Subtype list. The totals table is still from the 2026-11-12 full run.
 
 | Status | Count |
 |---|---|
@@ -38,7 +39,7 @@ Run: 2026-11-12 on dev (`--project=superadmin --project=superadmin-login`, 2 wor
 | `tests/superadmin/dashboard/dashboard.spec.ts` | 5 | 0 | 0 | 18 | 0 |
 | `tests/superadmin/gateway/chargebackstatusmappings.spec.ts` | 2 | 2 | 0 | 0 | 0 |
 | `tests/superadmin/gateway/gateway.spec.ts` | 4 | 0 | 0 | 0 | 0 |
-| `tests/superadmin/gateway/gatewaypaymentmethods.spec.ts` | 13 | 1 | 0 | 0 | 0 |
+| `tests/superadmin/gateway/gatewaypaymentmethods.spec.ts` | 18 | 0 | 0 | 0 | 0 |
 | `tests/superadmin/gateway/gatewayproviders.spec.ts` | 9 | 1 | 0 | 0 | 0 |
 | `tests/superadmin/gateway/gateways.spec.ts` | 10 | 1 | 0 | 0 | 0 |
 | `tests/superadmin/gateway/pendingmerchantcredentials.spec.ts` | 7 | 0 | 0 | 0 | 0 |
@@ -135,7 +136,6 @@ Run: 2026-11-12 on dev (`--project=superadmin --project=superadmin-login`, 2 wor
 | PSCU074 | Verify that saving with an empty Email flags the Email field | `customers.spec.ts` | Known bug: empty Email shows no error on Save (other required fields do) |
 | PSGC002 | Verify that the mappings load from the API without an error | `chargebackstatusmappings.spec.ts` | Known bug: GET /api/chargeback-status-mappings returns 404 |
 | PSGC003 | Verify that the gateway filter lists the system's gateways | `chargebackstatusmappings.spec.ts` | Known bug: GET /api/gateways/gateway returns 404, so no gateways are listed |
-| PSGM007 | Verify that leaving Payment Method Type empty says "Payment Method Type is required" | `gatewaypaymentmethods.spec.ts` | Known bug: the message uses the control name ("paymentMethodType is required") |
 | PSGP006 | Verify that a code and name of only spaces are rejected | `gatewayproviders.spec.ts` | Known bug: whitespace-only code / name enable Create and are sent as "" |
 | PSGG011 | Verify that a failed provider load without an API message shows "Failed to load gateway providers." | `gateways.spec.ts` | Known bug: Angular's technical "Http failure response…" text is shown instead of the fallback |
 | PSHY006 | Verify that a failed token request with no message shows "High Yield Savings is unavailable right now. Please… | `highyieldsavings.spec.ts` | Known bug: Angular's technical "Http failure response…" text is shown instead of the fallback |
@@ -189,7 +189,7 @@ PSAD001, PSOP001, PSOS004, PSYA001
 | `Testcases/superadmin/customers/CustomersTestCases.md` | 77 | ✅ 73 🐞 4 |
 | `Testcases/superadmin/dashboard/DashboardTestCases.md` | 24 | ✅ 5 ❌ 18 📝 1 |
 | `Testcases/superadmin/gateway/ChargebackStatusMappingsTestCases.md` | 4 | ✅ 2 🐞 2 |
-| `Testcases/superadmin/gateway/GatewayPaymentMethodsTestCases.md` | 14 | ✅ 13 🐞 1 |
+| `Testcases/superadmin/gateway/GatewayPaymentMethodsTestCases.md` | 18 | ✅ 18 |
 | `Testcases/superadmin/gateway/GatewayProvidersTestCases.md` | 10 | ✅ 9 🐞 1 |
 | `Testcases/superadmin/gateway/GatewaysTestCases.md` | 11 | ✅ 10 🐞 1 |
 | `Testcases/superadmin/gateway/GatewayTestCases.md` | 4 | ✅ 4 |

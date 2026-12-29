@@ -29,10 +29,11 @@ const METHODS: GatewayPaymentMethod[] = [
   pm(901, { paymentMethodType: 'CreditCard', paymentMethodSubtype: 'Visa', displayName: 'Visa Card', sortOrder: 1 }),
   pm(902, { paymentMethodType: 'Ach', paymentMethodSubtype: 'Checking', displayName: 'Bank Account', isActive: false, sortOrder: 2 }),
   pm(903, { paymentMethodType: 'ApplePay', displayName: null }),
+  pm(904, { paymentMethodType: 'Paypal', displayName: null }),
 ];
 const gatewayLabel = (g: Gateway) => `${g.gatewayName || g.gatewayIdentifier || 'Gateway'}${g.gatewayEnv ? ` (${g.gatewayEnv})` : ''}`;
 const toRow = (m: GatewayPaymentMethod) => [
-  String(m.gatewayPaymentMethodId), m.displayName || G.dash, L.typeLabels[m.paymentMethodType] ?? m.paymentMethodType,
+  String(m.gatewayPaymentMethodId), m.displayName || G.dash, L.tableTypeLabels[m.paymentMethodType] ?? m.paymentMethodType,
   m.paymentMethodSubtype ? (L.subtypeLabels[m.paymentMethodSubtype] ?? m.paymentMethodSubtype) : G.dash,
   m.isActive ? 'Active' : 'Inactive', String(m.sortOrder ?? 0), '',
 ];
@@ -76,7 +77,7 @@ test('PSGM002 - Verify that choosing a live gateway loads its payment methods in
   }
 });
 
-test('PSGM003 - Verify that types and subtypes show their labels (unknown ones as-is), with status badges and the toggle\'s Enable / Disable title (mocked)', { tag: ['@regression'] }, async ({ sharedPage }) => {
+test('PSGM003 - Verify that types and subtypes show their labels (ApplePay as "Digital Wallet", unknown ones as-is), with status badges and the toggle\'s Enable / Disable title (mocked)', { tag: ['@regression'] }, async ({ sharedPage }) => {
   const page = await openPage(sharedPage);
   await page.selectGateway('Mock Gateway');
   expect(await page.getRows()).toEqual(METHODS.map(toRow));
@@ -105,7 +106,7 @@ test('PSGM005 - Verify that going back to "Select a gateway" clears the list and
 
 // ── Add page ─────────────────────────────────────────────────────────────────
 
-test('PSGM006 - Verify that Add opens the add page for that gateway with the type and subtype lists, Active on, sort 0 and Create disabled', { tag: ['@regression'] }, async ({ sharedPage }) => {
+test('PSGM006 - Verify that Add opens the add page for that gateway with the type list, no subtypes until a type is chosen, Active on, sort 0 and Create disabled', { tag: ['@regression'] }, async ({ sharedPage }) => {
   const page = await openPage(sharedPage);
   await page.selectGateway('Mock Gateway');
   await page.addButton().click();
@@ -113,17 +114,15 @@ test('PSGM006 - Verify that Add opens the add page for that gateway with the typ
   await expect(page.pageTitle()).toHaveText(L.addPageTitle);
   await expect(sharedPage.getByText(L.gatewayLine('Mock Gateway'))).toBeVisible();
   expect((await page.field('paymentMethodType').locator('option').allTextContents()).map(t => t.trim())).toEqual([L.typePlaceholder, ...Object.values(L.typeLabels)]);
-  expect((await page.field('paymentMethodSubtype').locator('option').allTextContents()).map(t => t.trim())).toEqual([L.subtypePlaceholder, ...Object.values(L.subtypeLabels)]);
+  expect((await page.field('paymentMethodSubtype').locator('option').allTextContents()).map(t => t.trim())).toEqual([L.subtypePlaceholder]);
   await expect(page.field('isActive')).toBeChecked();
   await expect(page.field('sortOrder')).toHaveValue('0');
   await expect(page.field('displayName')).toHaveAttribute('maxlength', '100');
   await expect(page.createButton()).toBeDisabled();
 });
 
-// Known bug (found 2026-11-06): getFieldError() builds messages from the form control's name, so
-// the user sees "paymentMethodType is required" instead of a readable label.
+// Was a known bug (found 2026-11-06: "paymentMethodType is required"); fixed on dev by 2026-12-28.
 test('PSGM007 - Verify that leaving Payment Method Type empty says "Payment Method Type is required"', { tag: ['@regression'] }, async ({ sharedPage }) => {
-  test.fail(true, 'Known bug: the message uses the control name ("paymentMethodType is required")');
   const page = await openPage(sharedPage);
   await page.selectGateway('Mock Gateway');
   await page.addButton().click();
@@ -233,4 +232,78 @@ test('PSGM014 - Verify that Edit opens the method\'s page in edit mode with its 
   await expect(page.field('paymentMethodSubtype')).toHaveValue(m.paymentMethodSubtype!);
   await expect(page.field('displayName')).toHaveValue(m.displayName!);
   await expect(page.field('sortOrder')).toHaveValue(String(m.sortOrder));
+});
+
+// ── Subtypes follow the type (change request, confirmed live 2026-12-28) ─────
+
+test('PSGM015 - Verify that the Subtype list follows the chosen Payment Method Type (ACH → Checking / Savings / Business; cards → card brands; Digital Wallet → Apple / Google Pay)', { tag: ['@sanity', '@regression'] }, async ({ sharedPage }) => {
+  const page = await openPage(sharedPage);
+  await page.selectGateway('Mock Gateway');
+  await page.addButton().click();
+  await sharedPage.waitForURL(`**${L.pageUrl}/51/add`);
+  expect(await page.optionValues('paymentMethodSubtype')).toEqual(['']);
+  for (const [type, subtypes] of Object.entries(L.subtypesByType)) {
+    await page.field('paymentMethodType').selectOption(type);
+    await expect.poll(() => page.optionValues('paymentMethodSubtype'), { message: type }).toEqual(['', ...subtypes]);
+    expect((await page.field('paymentMethodSubtype').locator('option').allTextContents()).map(t => t.trim()))
+      .toEqual([L.subtypePlaceholder, ...subtypes.map(s => L.subtypeLabels[s])]);
+  }
+  // ACH must not offer card brands, and cards must not offer bank accounts.
+  await page.field('paymentMethodType').selectOption('Ach');
+  await expect.poll(() => page.optionValues('paymentMethodSubtype')).not.toContain('Visa');
+  await page.field('paymentMethodType').selectOption('CreditCard');
+  await expect.poll(() => page.optionValues('paymentMethodSubtype')).not.toContain('Checking');
+});
+
+test('PSGM016 - Verify that changing the Payment Method Type clears a subtype picked for the previous type', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  const page = await openPage(sharedPage);
+  await page.selectGateway('Mock Gateway');
+  await page.addButton().click();
+  await page.field('paymentMethodType').selectOption('Ach');
+  await page.field('paymentMethodSubtype').selectOption('Savings');
+  await expect(page.field('paymentMethodSubtype')).toHaveValue('Savings');
+  await page.field('paymentMethodType').selectOption('CreditCard');
+  await expect(page.field('paymentMethodSubtype')).toHaveValue('');
+  await page.field('paymentMethodSubtype').selectOption('Visa');
+  await page.field('paymentMethodType').selectOption('DigitalWallet');
+  await expect(page.field('paymentMethodSubtype')).toHaveValue('');
+});
+
+// ── Display Name must be unique per gateway (change request, confirmed live 2026-12-28) ──
+
+test('PSGM017 - Verify that Add rejects a Display Name already used on the gateway (any case, surrounding spaces ignored) and sends nothing (mocked)', { tag: ['@sanity', '@regression'] }, async ({ sharedPage }) => {
+  const page = await openPage(sharedPage);
+  await page.selectGateway('Mock Gateway');
+  const writes = await page.interceptWrites();
+  await page.addButton().click();
+  await page.field('paymentMethodType').selectOption('Ach');
+  for (const name of ['Visa Card', 'visa card', 'BANK ACCOUNT', '  Bank Account  ']) {
+    await page.fillDisplayName(name);
+    await expect(page.displayNameError(), name).toBeVisible();
+    await expect(page.createButton(), name).toBeDisabled();
+  }
+  await page.fillDisplayName('Savings Account');
+  await expect(page.displayNameError()).toHaveCount(0);
+  await expect(page.createButton()).toBeEnabled();
+  expect(writes).toHaveLength(0);
+});
+
+test('PSGM018 - Verify that Edit shows the subtypes for the method\'s type, keeps its own name, and rejects another method\'s name (mocked)', { tag: ['@regression'] }, async ({ sharedPage }) => {
+  const page = await openPage(sharedPage);
+  await page.selectGateway('Mock Gateway');
+  const writes = await page.interceptWrites();
+  const m = METHODS[1]; // ACH / Checking, "Bank Account"
+  await page.rowById(m.gatewayPaymentMethodId).getByTitle(L.editTitle).click();
+  await sharedPage.waitForURL(`**${L.pageUrl}/51/${m.gatewayPaymentMethodId}?edit=true`);
+  await expect(page.field('paymentMethodSubtype')).toHaveValue(m.paymentMethodSubtype!);
+  expect(await page.optionValues('paymentMethodSubtype')).toEqual(['', ...L.subtypesByType.Ach]);
+
+  await page.fillDisplayName(` ${m.displayName!.toUpperCase()} `);
+  await expect(page.displayNameError()).toHaveCount(0);
+  await page.fillDisplayName('visa card');
+  await expect(page.displayNameError()).toBeVisible();
+  await expect(page.saveButton()).toBeDisabled();
+  await page.fillDisplayName(m.displayName!);
+  await expect(page.displayNameError()).toHaveCount(0);
+  expect(writes).toHaveLength(0);
 });

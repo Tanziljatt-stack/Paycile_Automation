@@ -214,6 +214,34 @@ export class OrganizationsPage extends CommonSteps {
     return await this.page.locator(selector).evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.text.trim() ?? '');
   }
 
+  async getOptionLabels(selector: string): Promise<string[]> {
+    return (await this.page.locator(`${selector} option`).allInnerTexts()).map(o => o.trim());
+  }
+
+  // ── Fee Model (Merchant only) ────────────────────────────────────────────
+
+  async selectFeeModel(label: string) {
+    await this.page.locator(OrganizationsLocators.feeModelSelect).selectOption({ label });
+  }
+
+  // The hints are <small> siblings of the select: the chosen option's description, then (on Add
+  // only) the "cannot be changed" warning.
+  async getFeeModelHints(): Promise<string[]> {
+    const hints = this.page.locator(OrganizationsLocators.feeModelSelect).locator('xpath=..').locator(OrganizationsLocators.feeModelHint);
+    return (await hints.allInnerTexts()).map(t => t.trim()).filter(Boolean);
+  }
+
+  // Organizations as the list API returns them (with organizationType and feeModel). Enters the
+  // list from another page, because a sidebar click on /tenants itself doesn't refetch.
+  async loadOrganizationsFromApi(): Promise<{ organizationId: number; organizationName: string; organizationType: string; feeModel: string | null; status: string }[]> {
+    await this.openByUrl('/dashboard');
+    const response = this.page.waitForResponse(
+      r => /\/tenants\/organizations$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET',
+      { timeout: this.timeout_large });
+    await this.openOrganizationsList();
+    return (await (await response).json()).data;
+  }
+
   // ── Deactivate dialog (since 2026-12-01) ─────────────────────────────────
 
   deactivateDialog() {

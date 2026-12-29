@@ -21,7 +21,7 @@ Each sub-page has its own spec, page object, locators and test-case doc. All of 
 |------|-------|------|------------|-------|
 | Gateway Providers | `/gateway/providers` | `gatewayproviders.spec.ts` | [GatewayProvidersTestCases.md](GatewayProvidersTestCases.md) | PSGP001–010 |
 | Gateways | `/gateway/gateways` | `gateways.spec.ts` | [GatewaysTestCases.md](GatewaysTestCases.md) | PSGG001–011 |
-| Payment Methods | `/gateway/payment-methods` | `gatewaypaymentmethods.spec.ts` | [GatewayPaymentMethodsTestCases.md](GatewayPaymentMethodsTestCases.md) | PSGM001–014 |
+| Payment Methods | `/gateway/payment-methods` | `gatewaypaymentmethods.spec.ts` | [GatewayPaymentMethodsTestCases.md](GatewayPaymentMethodsTestCases.md) | PSGM001–018 |
 | Chargeback Status Mappings | `/gateway/chargeback-status-mappings` | `chargebackstatusmappings.spec.ts` | [ChargebackStatusMappingsTestCases.md](ChargebackStatusMappingsTestCases.md) | PSGC001–004 |
 | Pending Merchant Credentials | `/gateway/pending-merchant-credentials` | `pendingmerchantcredentials.spec.ts` | [PendingMerchantCredentialsTestCases.md](PendingMerchantCredentialsTestCases.md) | PSMC001–007 |
 

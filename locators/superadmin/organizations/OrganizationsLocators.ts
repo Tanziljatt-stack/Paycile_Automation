@@ -62,6 +62,18 @@ export class OrganizationsLocators {
   static readonly defaultIndustryType = 'Property Management';
   static readonly organizationTypes = ['Merchant', 'ISO (Independent Sales Organization)'];
   static readonly defaultOrganizationType = 'Merchant';
+  // Fee Model (added by 2026-12-15): Merchant only - removed with Industry Type when the type is ISO,
+  // and ISO posts feeModel null. Labels map to posted enum values; each option shows its own hint.
+  static readonly feeModelSelect = '#feeModel';
+  static readonly feeModelLabel = 'Fee Model';
+  static readonly feeModels = [
+    { label: 'Traditional', value: 'TraditionalMerchant', hint: 'The organization absorbs the processing cost. No extra fee is added.' },
+    { label: 'Partner fee', value: 'PartnerFee', hint: 'Paycile adds its fee and splits it through the platform disbursement account.' },
+    { label: 'Surcharge', value: 'Surcharge', hint: 'The fee is passed to the cardholder and shown as a surcharge.' },
+  ];
+  static readonly defaultFeeModel = 'Partner fee';
+  static readonly feeModelLockedWarning = 'Select carefully. This cannot be changed after the organization is saved.';
+  static readonly feeModelHint = 'small.text-muted';
   static readonly fieldError = '.invalid-feedback';
   static readonly invalidUrlError = 'Enter a valid URL starting with http:// or https://.';
   static readonly invalidEmailError = 'Enter a valid primary email address.';
