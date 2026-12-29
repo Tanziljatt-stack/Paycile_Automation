@@ -12,7 +12,7 @@ export default defineConfig({
 
   fullyParallel: false,
   forbidOnly: false,
-  retries: 1,
+  retries: 2,
   workers: 8,
 
   reporter: [
@@ -25,7 +25,7 @@ export default defineConfig({
 ],
 
   use: {
-    headless: false,
+    headless: true,
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     trace: 'on-first-retry',
