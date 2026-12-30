@@ -20,7 +20,8 @@ export class SuperAdminLoginLocators {
   static readonly signInWithAnotherAccount = 'Sign in with another account';
 
   // App header avatar menu: shows the signed-in user's display name and email.
-  static readonly userMenuButton = 'user';
+  // Matched by attribute: its accessible name was 'user' until 2026-12-30, now it is the user's initials + name.
+  static readonly userMenuButton = 'a[ngbdropdowntoggle]:has([data-user])';
 
   static readonly invalidCredentialsError = "We couldn't find an account with this email address";
 }

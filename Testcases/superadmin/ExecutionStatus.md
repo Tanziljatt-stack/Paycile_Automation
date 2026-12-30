@@ -13,6 +13,7 @@ Run: 2026-11-12 on dev (`--project=superadmin --project=superadmin-login`, 2 wor
 > - New known bugs (`test.fail()`): PSFR023 and TSPR031 (sort icons never show direction), PSOC002 / PSOC006 / PSOC007 (`GET /api/TenantSetup/getall-yardi-configuration` returns 404).
 > - PSTU014 passed on re-run (flaky in the full run).
 > **2026-12-28 Gateway Payment Methods** (run on its own, 18/18 ✅): PSGM007 is fixed in the app, so its `test.fail()` was removed. PSGM015–018 were added for two change requests: Subtype options follow the type, and Display Name must be unique on its gateway. PSGM003 / PSGM006 were updated for the new wallet labels and the empty Subtype list. The totals table is still from the 2026-11-12 full run.
+> **2026-12-30 Payouts** (new, 92 tests, **not yet run on dev** because the saved sign-in had expired): Payees PSPY001–015, Bills PSBL001–017, Approvals PSAP001–011, Batches PSBT001–015, Exceptions PSEX001–011, Disbursing Account PSDA001–013, Money In / Money Out PSMI001–010. Checked only against the portal's page code running locally with mocked data. Six known gaps (`test.fail()`): PSPY010, PSPY014, PSBL017, PSAP011, PSEX011, PSDA013. Not included in the totals below.
 
 | Status | Count |
 |---|---|

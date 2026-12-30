@@ -236,9 +236,11 @@ export class SuperAdminLoginPage extends CommonSteps {
 
   // Reads the signed-in email from the header avatar menu (display name + email).
   async getSignedInEmail(): Promise<string> {
-    await this.page.getByRole('button', { name: SuperAdminLoginLocators.userMenuButton }).click();
+    // Short timeouts: this is only a check, and the fixture carries on if the menu can't be read.
+    // Without them a changed header froze every spec on the dashboard for 120 s (2026-12-30).
+    await this.page.locator(SuperAdminLoginLocators.userMenuButton).click({ timeout: 10000 });
     const menu = this.page.locator('.dropdown-menu.show').first();
-    await menu.waitFor({ state: 'visible', timeout: this.timeout_large });
+    await menu.waitFor({ state: 'visible', timeout: 10000 });
     const text = await menu.innerText();
     await this.page.keyboard.press('Escape');
     const match = text.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/);
